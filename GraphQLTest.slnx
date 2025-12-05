@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="GraphQLTest.Models/GraphQLTest.Models.csproj" />
+  <Project Path="GraphQLTest/GraphQLTest.Client/GraphQLTest.Client.csproj" />
+  <Project Path="GraphQLTest/GraphQLTest/GraphQLTest.csproj" />
+</Solution>

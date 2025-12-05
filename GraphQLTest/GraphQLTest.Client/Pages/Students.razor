@@ -1,0 +1,220 @@
+@page "/students"
+@using GraphQLTest.Client.Services
+@using GraphQLTest.Models
+@inject GraphQLClient GraphQLClient
+@inject IJSRuntime JSRuntime
+@rendermode InteractiveWebAssembly
+
+<PageTitle>Students</PageTitle>
+
+<h1>Student Management</h1>
+
+@if (loading)
+{
+    <p><em>Loading students...</em></p>
+}
+else if (error != null)
+{
+    <div class="alert alert-danger">@error</div>
+}
+else
+{
+    <div class="mb-3">
+        <button class="btn btn-primary" @onclick="ShowAddForm">Add New Student</button>
+    </div>
+
+    @if (showForm)
+    {
+        <div class="card mb-3">
+            <div class="card-body">
+                <h5 class="card-title">@(editingStudent == null ? "Add Student" : "Edit Student")</h5>
+                <EditForm Model="formModel" OnValidSubmit="SaveStudent">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary />
+
+                    <div class="mb-3">
+                        <label class="form-label">Name</label>
+                        <InputText class="form-control" @bind-Value="formModel.Name" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Address</label>
+                        <InputText class="form-control" @bind-Value="formModel.Address" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Age</label>
+                        <InputNumber class="form-control" @bind-Value="formModel.Age" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Phone Number</label>
+                        <InputText class="form-control" @bind-Value="formModel.PhoneNo" />
+                    </div>
+
+                    <button type="submit" class="btn btn-success">Save</button>
+                    <button type="button" class="btn btn-secondary" @onclick="CancelForm">Cancel</button>
+                </EditForm>
+            </div>
+        </div>
+    }
+
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Address</th>
+                <th>Age</th>
+                <th>Phone Number</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (students != null && students.Any())
+            {
+                @foreach (var student in students)
+                {
+                    <tr>
+                        <td>@student.Id</td>
+                        <td>@student.Name</td>
+                        <td>@student.Address</td>
+                        <td>@student.Age</td>
+                        <td>@student.PhoneNo</td>
+                        <td>
+                            <button class="btn btn-sm btn-warning" @onclick="() => EditStudent(student)">Edit</button>
+                            <button class="btn btn-sm btn-danger" @onclick="() => DeleteStudentAsync(student.Id)">Delete</button>
+                        </td>
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="6" class="text-center">No students found.</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Student>? students;
+    private bool loading = true;
+    private string? error;
+    private bool showForm = false;
+    private Student? editingStudent;
+    private StudentFormModel formModel = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadStudents();
+    }
+
+    private async Task LoadStudents()
+    {
+        try
+        {
+            loading = true;
+            error = null;
+            students = await GraphQLClient.GetStudentsAsync();
+        }
+        catch (Exception ex)
+        {
+            error = $"Error loading students: {ex.Message}";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void ShowAddForm()
+    {
+        editingStudent = null;
+        formModel = new StudentFormModel();
+        showForm = true;
+    }
+
+    private void EditStudent(Student student)
+    {
+        editingStudent = student;
+        formModel = new StudentFormModel
+        {
+            Name = student.Name,
+            Address = student.Address,
+            Age = student.Age,
+            PhoneNo = student.PhoneNo
+        };
+        showForm = true;
+    }
+
+    private void CancelForm()
+    {
+        showForm = false;
+        editingStudent = null;
+        formModel = new StudentFormModel();
+    }
+
+    private async Task SaveStudent()
+    {
+        try
+        {
+            if (editingStudent == null)
+            {
+                // Add new student
+                await GraphQLClient.AddStudentAsync(
+                    formModel.Name,
+                    formModel.Address,
+                    formModel.Age,
+                    formModel.PhoneNo
+                );
+            }
+            else
+            {
+                // Update existing student
+                await GraphQLClient.UpdateStudentAsync(
+                    editingStudent.Id,
+                    formModel.Name,
+                    formModel.Address,
+                    formModel.Age,
+                    formModel.PhoneNo
+                );
+            }
+
+            CancelForm();
+            await LoadStudents();
+        }
+        catch (Exception ex)
+        {
+            error = $"Error saving student: {ex.Message}";
+        }
+    }
+
+    private async Task DeleteStudentAsync(int id)
+    {
+        if (!await JSRuntime.InvokeAsync<bool>("confirm", "Are you sure you want to delete this student?"))
+        {
+            return;
+        }
+
+        try
+        {
+            await GraphQLClient.DeleteStudentAsync(id);
+            await LoadStudents();
+        }
+        catch (Exception ex)
+        {
+            error = $"Error deleting student: {ex.Message}";
+        }
+    }
+
+    private class StudentFormModel
+    {
+        public string Name { get; set; } = string.Empty;
+        public string Address { get; set; } = string.Empty;
+        public int Age { get; set; }
+        public string PhoneNo { get; set; } = string.Empty;
+    }
+}
+
